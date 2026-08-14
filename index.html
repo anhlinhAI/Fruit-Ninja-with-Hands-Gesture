@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Ninja Hand - AnhLinh</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- MediaPipe Hands từ CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Webcam (luôn ẩn dưới canvas) -->
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="screen">
+            <div class="loading-content">
+                <h1>🥷 Fruit Ninja Hand 🍉</h1>
+                <div class="spinner"></div>
+                <p id="loading-text">Đang tải mô hình AI...</p>
+                <p class="loading-hint">Vui lòng cho phép truy cập camera khi được hỏi</p>
+            </div>
+        </div>
+
+        <!-- Menu chính -->
+        <div id="menu-screen" class="screen hidden">
+            <div class="menu-content">
+                <h1 class="game-title">🥷 Fruit Ninja Hand 🍉</h1>
+                <p class="subtitle">Vung tay để chém trái cây!</p>
+                
+                <!-- Mode Selection -->
+                <div class="mode-grid" id="mode-grid">
+                    <!-- Modes sẽ được generate bằng JS -->
+                </div>
+
+                <!-- Stats summary -->
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <div class="stat-label">🏆 Điểm cao</div>
+                        <div class="stat-value" id="high-score-value">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">🎖️ Thành tích</div>
+                        <div class="stat-value" id="ach-progress">0/17</div>
+                    </div>
+                </div>
+
+                <!-- Bottom buttons -->
+                <div class="menu-bottom-buttons">
+                    <button id="achievements-btn" class="icon-text-btn" title="Thành tích">
+                        <span>🏆</span> Thành tích
+                    </button>
+                    <button id="customize-btn" class="icon-text-btn" title="Tùy chỉnh">
+                        <span>🎨</span> Tùy chỉnh
+                    </button>
+                    <button id="settings-btn" class="icon-text-btn" title="Cài đặt">
+                        <span>⚙️</span> Cài đặt
+                    </button>
+                    <button id="help-btn" class="icon-text-btn" title="Trợ giúp">
+                        <span>❓</span> Hướng dẫn
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help/Tutorial Screen -->
+        <div id="help-screen" class="screen hidden overlay">
+            <div class="menu-content">
+                <h2>📖 Hướng dẫn chơi</h2>
+                <div class="help-content">
+                    <div class="help-section">
+                        <h3>🎮 Cách điều khiển</h3>
+                        <ul>
+                            <li>✋ Đưa tay vào khung hình camera</li>
+                            <li>🍎 Vung tay nhanh để chém trái cây</li>
+                            <li>💣 Tránh chạm vào bom!</li>
+                            <li>⚡ Vung tay cực nhanh để Critical (x3 điểm)</li>
+                        </ul>
+                    </div>
+                    <div class="help-section">
+                        <h3>🌟 Trái cây đặc biệt</h3>
+                        <ul>
+                            <li>🍍 Dứa vàng - Slow Motion 3 giây</li>
+                            <li>❄️ Băng - Đóng băng trái cây 2s</li>
+                            <li>⭐ Sao - X2 điểm trong 10s</li>
+                            <li>❤️ Trái tim - Hồi 1 mạng</li>
+                            <li>💎 Kim cương - +100 điểm thưởng</li>
+                        </ul>
+                    </div>
+                    <div class="help-section">
+                        <h3>⌨️ Phím tắt</h3>
+                        <ul>
+                            <li><b>ESC</b> - Tạm dừng / Tiếp tục</li>
+                            <li><b>SPACE</b> - Tiếp tục khi pause</li>
+                        </ul>
+                    </div>
+                    <div class="help-section">
+                        <h3>💡 Mẹo chơi</h3>
+                        <ul>
+                            <li>Đứng cách camera 1-2m</li>
+                            <li>Phòng đủ ánh sáng</li>
+                            <li>Có thể dùng cả 2 tay cùng lúc!</li>
+                            <li>Combo càng cao càng nhiều điểm</li>
+                        </ul>
+                    </div>
+                </div>
+                <button class="primary-btn close-screen-btn">Đóng</button>
+            </div>
+        </div>
+
+        <!-- Settings Screen -->
+        <div id="settings-screen" class="screen hidden overlay">
+            <div class="menu-content settings-content">
+                <h2>⚙️ Cài đặt</h2>
+                
+                <div class="settings-tabs">
+                    <button class="tab-btn active" data-tab="audio">🎵 Âm thanh</button>
+                    <button class="tab-btn" data-tab="visual">👀 Hiển thị</button>
+                    <button class="tab-btn" data-tab="gameplay">🎮 Gameplay</button>
+                </div>
+
+                <!-- Audio Tab -->
+                <div class="tab-content active" data-tab="audio">
+                    <div class="setting-row">
+                        <label>🎵 Nhạc nền</label>
+                        <label class="switch">
+                            <input type="checkbox" id="music-enabled">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>Âm lượng nhạc nền</label>
+                        <input type="range" id="music-volume" min="0" max="1" step="0.05">
+                        <span class="value-display" id="music-volume-display">40%</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>🔊 Âm thanh hiệu ứng</label>
+                        <label class="switch">
+                            <input type="checkbox" id="sfx-enabled">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>Âm lượng SFX</label>
+                        <input type="range" id="sfx-volume" min="0" max="1" step="0.05">
+                        <span class="value-display" id="sfx-volume-display">70%</span>
+                    </div>
+                </div>
+
+                <!-- Visual Tab -->
+                <div class="tab-content" data-tab="visual">
+                    <div class="setting-row">
+                        <label>📊 Hiển thị FPS</label>
+                        <label class="switch">
+                            <input type="checkbox" id="show-fps">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>✨ Vệt sáng theo tay</label>
+                        <label class="switch">
+                            <input type="checkbox" id="show-trail">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>📳 Rung màn hình</label>
+                        <label class="switch">
+                            <input type="checkbox" id="screen-shake">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>🎆 Hiệu ứng particle</label>
+                        <label class="switch">
+                            <input type="checkbox" id="particle-effects">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Gameplay Tab -->
+                <div class="tab-content" data-tab="gameplay">
+                    <div class="setting-row">
+                        <label>❤️ Số mạng</label>
+                        <input type="range" id="max-lives" min="1" max="10" step="1">
+                        <span class="value-display" id="max-lives-display">3</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>⏱️ Tần suất xuất hiện trái cây</label>
+                        <input type="range" id="spawn-interval" min="300" max="2500" step="100">
+                        <span class="value-display" id="spawn-interval-display">1000ms</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>💣 Tỷ lệ xuất hiện bom</label>
+                        <input type="range" id="bomb-chance" min="0" max="0.5" step="0.05">
+                        <span class="value-display" id="bomb-chance-display">15%</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>🚀 Tốc độ trái cây</label>
+                        <input type="range" id="fruit-speed" min="0.5" max="2" step="0.1">
+                        <span class="value-display" id="fruit-speed-display">1.0x</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>⚡ Critical Hit</label>
+                        <label class="switch">
+                            <input type="checkbox" id="critical-enabled">
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label>🔥 Thời gian giữ combo (ms)</label>
+                        <input type="range" id="combo-time" min="400" max="2000" step="100">
+                        <span class="value-display" id="combo-time-display">800ms</span>
+                    </div>
+                </div>
+
+                <div class="button-row">
+                    <button id="reset-settings-btn" class="secondary-btn">🔄 Reset</button>
+                    <button class="primary-btn close-screen-btn">Đóng</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customize Screen (Skin & Background) -->
+        <div id="customize-screen" class="screen hidden overlay">
+            <div class="menu-content customize-content">
+                <h2>🎨 Tùy chỉnh giao diện</h2>
+                
+                <div class="customize-section">
+                    <h3>✋ Skin vệt sáng tay</h3>
+                    <div class="skin-grid" id="skin-grid">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+
+                <div class="customize-section">
+                    <h3>🌅 Background</h3>
+                    <div class="background-grid" id="background-grid">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+
+                <button class="primary-btn close-screen-btn">Đóng</button>
+            </div>
+        </div>
+
+        <!-- Achievements Screen -->
+        <div id="achievements-screen" class="screen hidden overlay">
+            <div class="menu-content achievements-content">
+                <h2>🏆 Thành tích</h2>
+                <div class="ach-summary">
+                    Đã mở khóa: <span id="ach-count">0/17</span>
+                </div>
+                <div class="achievements-grid" id="achievements-grid">
+                    <!-- Generated by JS -->
+                </div>
+                <button class="primary-btn close-screen-btn">Đóng</button>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="screen hidden">
+            <div id="hud">
+                <div class="hud-item">
+                    <span class="hud-label">Điểm:</span>
+                    <span id="score">0</span>
+                </div>
+                <div class="hud-item" id="lives-container">
+                    <span class="hud-label">Mạng:</span>
+                    <span id="lives">❤️❤️❤️</span>
+                </div>
+                <div class="hud-item" id="timer-container" style="display: none;">
+                    <span class="hud-label">⏱️</span>
+                    <span id="timer">60s</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">Combo:</span>
+                    <span id="combo">x1</span>
+                </div>
+                <div class="hud-item" id="mode-label-container">
+                    <span id="mode-label">🎮 Cổ điển</span>
+                </div>
+                <button id="pause-btn" class="icon-btn">⏸️</button>
+            </div>
+
+            <div id="multiplier-indicator" style="display: none;"></div>
+            <div id="fps-counter">FPS: 0</div>
+        </div>
+
+        <!-- Pause Screen -->
+        <div id="pause-screen" class="screen hidden overlay">
+            <div class="menu-content">
+                <h2>⏸️ Tạm dừng</h2>
+                <button id="resume-btn" class="primary-btn">▶️ Tiếp tục</button>
+                <button id="quit-btn" class="secondary-btn">🏠 Về Menu</button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameover-screen" class="screen hidden overlay">
+            <div class="menu-content">
+                <h2>🎮 Game Over!</h2>
+                <div class="score-display">
+                    <p>Điểm của bạn: <span id="final-score">0</span></p>
+                    <p id="new-record" class="hidden">🏆 Kỷ lục mới!</p>
+                </div>
+                
+                <!-- Game stats -->
+                <div class="game-stats-grid">
+                    <div class="game-stat">
+                        <div class="game-stat-icon">🍎</div>
+                        <div class="game-stat-label">Trái cây chém</div>
+                        <div class="game-stat-value" id="stat-fruits">0</div>
+                    </div>
+                    <div class="game-stat">
+                        <div class="game-stat-icon">🔥</div>
+                        <div class="game-stat-label">Combo cao nhất</div>
+                        <div class="game-stat-value" id="stat-combo">0</div>
+                    </div>
+                    <div class="game-stat">
+                        <div class="game-stat-icon">⚡</div>
+                        <div class="game-stat-label">Critical</div>
+                        <div class="game-stat-value" id="stat-criticals">0</div>
+                    </div>
+                    <div class="game-stat">
+                        <div class="game-stat-icon">⏰</div>
+                        <div class="game-stat-label">Thời gian</div>
+                        <div class="game-stat-value" id="stat-time">0s</div>
+                    </div>
+                </div>
+
+                <div class="button-row">
+                    <button id="restart-btn" class="primary-btn">🔄 Chơi lại</button>
+                    <button id="menu-btn" class="secondary-btn">🏠 Menu</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Screen -->
+        <div id="error-screen" class="screen hidden">
+            <div class="menu-content">
+                <h2>⚠️ Lỗi Camera</h2>
+                <p id="error-message">Không thể truy cập camera</p>
+                <p class="error-hint">
+                    Vui lòng kiểm tra:<br>
+                    • Cho phép trình duyệt truy cập camera<br>
+                    • Camera không bị ứng dụng khác sử dụng<br>
+                    • Kết nối HTTPS hoặc localhost
+                </p>
+                <button id="retry-btn" class="primary-btn">🔄 Thử lại</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game scripts (thứ tự nạp quan trọng) -->
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/achievements.js"></script>
+    <script src="js/background.js"></script>
+    <script src="js/handTracker.js"></script>
+    <script src="js/fruit.js"></script>
+    <script src="js/particle.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/collision.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
